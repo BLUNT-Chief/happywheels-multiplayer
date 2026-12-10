@@ -2,7 +2,8 @@
 // start line, detect restarts / finishes, and keep remote puppets in sync with the local world.
 
 import { log } from '../log.js';
-import { on as onHook, state as hookState, libs } from '../hooks.js';
+import { on as onHook, state as hookState, libs, markWrapper } from '../hooks.js';
+import { adopt } from '../names.js';
 import { Game } from './locate.js';
 import { takeMapTags } from './mapTags.js';
 import { computeLayout, hookCharacterEvents, characterTree, bodiesOf } from './character.js';
@@ -355,7 +356,7 @@ function hidePuppetsFromQueries(World) {
   if (!P || P.__hwmpQuery || typeof P.Query !== 'function') return;
   P.__hwmpQuery = true;
   const query = P.Query;
-  P.Query = function (aabb, shapes, maxCount) {
+  P.Query = markWrapper(function (aabb, shapes, maxCount) {
     const n = query.call(this, aabb, shapes, maxCount);
     if (!bridge.puppets.size || !Array.isArray(shapes) || !(n > 0)) return n;
     let kept = 0;
@@ -368,7 +369,7 @@ function hidePuppetsFromQueries(World) {
       else for (let i = kept; i < n; i++) shapes[i] = undefined;
     }
     return kept;
-  };
+  }, query);
 }
 
 function installContactFilter(session) {
@@ -516,7 +517,8 @@ function installHitDetector(session) {
   if (!cl || cl.__hwmpHits || typeof cl.Result !== 'function') return;
   cl.__hwmpHits = true;
   const orig = cl.Result;
-  cl.Result = function (pt) {
+  cl.Result = markWrapper(function (pt) {
+    adopt(pt);
     try {
       if (bridge.collisions && pt && pt.normal) {
         const p1 = puppetOfShape(pt.shape1);
@@ -535,7 +537,7 @@ function installHitDetector(session) {
       }
     } catch {}
     return orig.call(this, pt);
-  };
+  }, orig);
 }
 
 function reportHits() {
@@ -569,7 +571,7 @@ function wrapLevelLoadComplete(app) {
   if (levelLoadWrapped.has(app) || typeof app.levelLoadCompleteBind !== 'function') return;
   levelLoadWrapped.add(app);
   const orig = app.levelLoadCompleteBind;
-  app.levelLoadCompleteBind = function (ev) {
+  app.levelLoadCompleteBind = markWrapper(function (ev) {
     const r = orig.call(this, ev);
     // The loader reported an error: the game went back to the main menu.
     if (bridge.pendingLoad && app.mainMenu && !app.sessionController) {
@@ -578,13 +580,13 @@ function wrapLevelLoadComplete(app) {
       p.reject(new Error('Level could not be loaded (not found or offline)'));
     }
     return r;
-  };
+  }, orig);
 }
 
 function wrap(proto, name, make) {
   const orig = proto[name];
   if (typeof orig !== 'function' || orig.__hwmpWrapped) return;
-  const w = make(orig);
+  const w = markWrapper(make(orig), orig);
   w.__hwmpWrapped = true;
   proto[name] = w;
 }

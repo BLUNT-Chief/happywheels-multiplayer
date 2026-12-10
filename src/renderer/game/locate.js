@@ -2,6 +2,7 @@
 // webpack module id, so small game updates don't break the mod.
 
 import { libs } from '../hooks.js';
+import { adopt } from '../names.js';
 
 const cache = new Map();
 
@@ -74,6 +75,7 @@ export const Game = {
     const S = this.Settings;
     let p = S && S.debugText;
     for (let i = 0; p && i < 8; i++, p = p.parent) {
+      adopt(p); // the App class isn't exported: its names are added when it's first met (names.js)
       if (typeof p.openDeepLink === 'function') return p;
     }
     return null;
