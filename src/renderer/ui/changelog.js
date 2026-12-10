@@ -5,6 +5,7 @@ export const CHANGELOG = [
     version: '0.2.2',
     title: 'Fixes',
     items: [
+      ['Happy Wheels 1.99.3', "Works again after the November 2026 game update, which renamed the game's internals."],
       ['Leaving lobbies', 'Leave lobby is always at the top of the panel, and in the Esc menu during races.'],
       ['Collisions off means off', "Other racers' broken pieces and your mines and bombs no longer touch them or you."],
       ['No more red lines', 'Fixed a stream of blood hanging in the air after another racer lost a limb and respawned.'],

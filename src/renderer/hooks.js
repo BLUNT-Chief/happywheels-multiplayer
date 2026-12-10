@@ -3,6 +3,7 @@
 // identify classes by prototype shape instead of by (mangled) export names.
 
 import { log } from './log.js';
+import { aliasClass, adopt, key } from './names.js';
 
 const listeners = { world: [], preStep: [], postStep: [], render: [], libs: [] };
 export const libs = { b2World: null, b2Body: null, b2Shape: null, PIXI: {}, webpackRequire: null, modules: new Map() };
@@ -27,13 +28,20 @@ function hasProto(fn, ...names) {
 let stepSuppressed = () => false;
 export function setStepGate(fn) { stepSuppressed = fn; }
 
+/** Marks a wrapper we put in place of a game function (dev tools look through it to the original). */
+export function markWrapper(wrapper, orig) {
+  try { Object.defineProperty(wrapper, '__hwmpOrig', { value: orig }); } catch {}
+  return wrapper;
+}
+
 function patchWorld(World) {
   if (libs.b2World) return;
   libs.b2World = World;
   const proto = World.prototype;
   const origStep = proto.Step;
-  proto.Step = function (...args) {
+  proto.Step = markWrapper(function (...args) {
     if (!state.worlds.has(this)) {
+      adopt(this);
       state.worlds.add(this);
       emit('world', this);
     }
@@ -46,19 +54,19 @@ function patchWorld(World) {
     } catch (e) {
       // Box2D leaves the world locked if anything throws mid-step, after which every body
       // creation silently fails. Unlock so one bad callback can't break the session for good.
-      this.m_lock = false;
+      this[key('m_lock')] = false;
       throw e;
     }
     emit('postStep', this, args);
     return r;
-  };
+  }, origStep);
   const origDestroy = proto.Destroy;
   if (origDestroy) {
-    proto.Destroy = function (...args) {
+    proto.Destroy = markWrapper(function (...args) {
       state.worlds.delete(this);
       if (state.lastWorld === this) state.lastWorld = null;
       return origDestroy.apply(this, args);
-    };
+    }, origDestroy);
   }
 }
 
@@ -98,6 +106,8 @@ function inspectExports(exp) {
   for (const k of keys) {
     let v;
     try { v = exp[k]; } catch { continue; }
+    // Renamed game builds: original names first (see names.js), then look at the class.
+    try { if (typeof v === 'function') aliasClass(v); else if (v && typeof v === 'object') adopt(v); } catch (e) { log.error('aliasing', e); }
     if (typeof v !== 'function') continue;
     if (hasProto(v, 'CreateBody', 'Step', 'DestroyBody')) patchWorld(v);
     else if (hasProto(v, 'SetXForm', 'GetLinearVelocity', 'GetUserData', 'GetShapeList')) libs.b2Body ||= v;

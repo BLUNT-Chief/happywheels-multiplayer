@@ -15,6 +15,8 @@ const tx = window.hwmp;
 // Must happen synchronously, before the game bundle boots.
 const chunkGlobals = installHooks();
 if (!chunkGlobals.length) log.warn('webpack chunk array not found; the game layout may have changed');
+// Dev builds: reach the hooks from the dev bridge even when attaching to the game fails.
+if (__DEV__ && tx?.dev) window.__hwmpDev = { libs, state, Game };
 
 const ATTACH_TIMEOUT_MS = 45000;
 

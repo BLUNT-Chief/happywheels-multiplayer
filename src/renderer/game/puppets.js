@@ -4,6 +4,7 @@
 
 import { log } from '../log.js';
 import { libs } from '../hooks.js';
+import { adopt, key } from '../names.js';
 import { Game } from './locate.js';
 import { computeLayout, resolvePath, isEventMethod } from './character.js';
 
@@ -12,12 +13,13 @@ const MAX_SNAPSHOTS = 40;
 
 function buildCharacterData(session, characterIndex) {
   const CL = Game.ContentLoader;
+  // No constructor ran, so the loader's own fields are set by the game's names for them.
   const loader = Object.create(CL.prototype);
-  loader._levelVersion = session.levelVersion;
-  loader.characterIndex = characterIndex;
-  loader.dispatchEvent = () => true;
+  loader[key('_levelVersion')] = session.levelVersion;
+  loader[key('characterIndex')] = characterIndex;
+  loader[key('dispatchEvent')] = () => true;
   loader.loadCharacterData();
-  return loader._characterData;
+  return loader.characterData;
 }
 
 /** The session's contact-listener registries (Maps keyed by shape). */
@@ -220,7 +222,8 @@ class Puppet {
   applyEvent(path, method, args) {
     if (!isEventMethod(method)) return;
     const target = resolvePath(this.character, path);
-    if (!target || typeof target[method] !== 'function') return;
+    const fn = key(method); // the game's name for it (names on the network are the original ones)
+    if (!target || typeof target[fn] !== 'function') return;
     const once = `${path}|${method}`;
     if (method !== 'eject') {
       if (this.appliedOnce.has(once)) return;
@@ -233,7 +236,7 @@ class Puppet {
     const maps = listenerMaps(this.session);
     const beforeListeners = maps.map((m) => new Set(m.keys()));
     try {
-      target[method](...args.slice(0, 4));
+      target[fn](...args.slice(0, 4));
     } catch (e) {
       log.warn('puppet event failed', method, e);
     }
@@ -353,8 +356,10 @@ class Puppet {
 
 /** Contact filter: decides every collision involving a puppet. */
 export function makeContactFilter(defaultFilter, opts) {
+  // Box2D calls this by the game's name for ShouldCollide.
   return {
-    ShouldCollide(a, b) {
+    [key('ShouldCollide')](a, b) {
+      adopt(a); adopt(b);
       // By shape or by body: the game can add shapes to a body after we tagged it.
       const pa = a.__hwmpPuppet || (a.m_body && a.m_body.__hwmpPuppet);
       const pb = b.__hwmpPuppet || (b.m_body && b.m_body.__hwmpPuppet);

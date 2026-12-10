@@ -4,6 +4,7 @@
 // used. The result is a recorded body track that the host streams like a player's.
 
 import { Game } from './locate.js';
+import { key } from '../names.js';
 import { computeLayout, sampleBodies, hookCharacterEvents, MAX_BODIES } from './character.js';
 import { readMapTags, summarizeTags } from './mapTags.js';
 import { log } from '../log.js';
@@ -193,8 +194,9 @@ function inHiddenSession(sim, fn) {
   const had = {};
   if (sound) {
     for (const n of SOUND_METHODS) {
-      had[n] = Object.prototype.hasOwnProperty.call(sound, n) ? sound[n] : undefined;
-      sound[n] = n === 'playSoundItem'
+      const k = key(n); // stubbed on the instance under the game's own name, and removed the same way
+      had[n] = Object.prototype.hasOwnProperty.call(sound, k) ? sound[k] : undefined;
+      sound[k] = n === 'playSoundItem'
         ? (name) => { if (name === 'Victory' && sim.finishStep < 0) sim.finishStep = sim.step; return SILENT; }
         : () => SILENT;
     }
@@ -207,7 +209,7 @@ function inHiddenSession(sim, fn) {
     S.characterIndex = saved.character;
     S.hideVehicle = saved.hide;
     S.levelIndex = saved.level;
-    if (sound) for (const n of SOUND_METHODS) { if (had[n] === undefined) delete sound[n]; else sound[n] = had[n]; }
+    if (sound) for (const n of SOUND_METHODS) { const k = key(n); if (had[n] === undefined) delete sound[k]; else sound[k] = had[n]; }
   }
 }
 

@@ -5,3 +5,5 @@ out/
 .env
 .dev/
 .dev-run*.log
+# Dumps of the game used to build src/renderer/names.table.js (game code: not for the repo)
+names-work/
